@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="バスあと何分" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <link rel="icon" href="data:," />
+    <title>バスあと何分（共有用）</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f5f3;
+        --surface: #ffffff;
+        --surface-2: #eceee9;
+        --ink: #1c2420;
+        --ink-2: #4a554e;
+        --ink-3: #6d7a72;
+        --line: #d8ddd6;
+        --accent: #b33a12;
+        --accent-ink: #ffffff;
+        --accent-soft: #fbe9e2;
+        --ok: #14663c;
+        --ok-soft: #e2f1e6;
+        --warn: #8a5a00;
+        --warn-soft: #faf0d7;
+        --urgent: #b91c1c;
+        --urgent-soft: #fde8e8;
+        --link: #0b5cad;
+        --shadow: 0 1px 3px rgba(20, 30, 24, .10), 0 6px 18px rgba(20, 30, 24, .06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141816;
+          --surface: #1e2421;
+          --surface-2: #262d29;
+          --ink: #eef2ee;
+          --ink-2: #b9c4bb;
+          --ink-3: #8b978e;
+          --line: #39423c;
+          --accent: #e0683c;
+          --accent-ink: #ffffff;
+          --accent-soft: #3d241a;
+          --ok: #5cc78a;
+          --ok-soft: #1d3325;
+          --warn: #e3b34e;
+          --warn-soft: #38300f;
+          --urgent: #ff8a80;
+          --urgent-soft: #40201e;
+          --link: #7ab5f0;
+          --shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+        line-height: 1.55;
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      a { color: var(--link); }
+
+      .app { max-width: 1020px; margin: 0 auto; padding: 20px 16px 40px; }
+
+      /* ---------- header / clock ---------- */
+      .topbar {
+        display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px;
+        padding: 6px 2px 14px;
+      }
+      .clock { font-size: 2.6rem; font-weight: 900; letter-spacing: .02em; line-height: 1; font-variant-numeric: tabular-nums; }
+      .clock .sec { font-size: 1.3rem; font-weight: 700; color: var(--ink-3); }
+      .dateline { padding-bottom: 4px; }
+      .dateline .date { font-size: 1.05rem; font-weight: 700; }
+      .daytype {
+        display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px;
+        background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .9rem;
+        vertical-align: 2px;
+      }
+      .lead { margin: 0 2px 16px; color: var(--ink-2); font-size: .98rem; max-width: 46em; }
+      .lead strong { color: var(--ink); }
+
+      /* ---------- controls ---------- */
+      .controls {
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+        margin-bottom: 18px;
+      }
+      .seg {
+        display: inline-flex; background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 12px; padding: 3px; gap: 2px;
+      }
+      .seg button {
+        border: 0; background: transparent; color: var(--ink-2);
+        font: inherit; font-weight: 700; font-size: .95rem;
+        padding: 8px 14px; border-radius: 9px; cursor: pointer; min-height: 40px;
+      }
+      .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+      .seg button:focus-visible, .refresh-btn:focus-visible, .official-btn:focus-visible, summary:focus-visible {
+        outline: 3px solid var(--link); outline-offset: 2px;
+      }
+      .refresh-btn {
+        margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        font: inherit; font-weight: 700; font-size: .95rem;
+        padding: 8px 16px; border-radius: 12px; cursor: pointer; min-height: 44px;
+      }
+      .refresh-btn svg { width: 18px; height: 18px; }
+      .refresh-btn.spinning svg { animation: spin .7s linear; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .refresh-btn.spinning svg { animation: none; } }
+      .updated { width: 100%; color: var(--ink-3); font-size: .85rem; margin: 0; }
+
+      /* ---------- cards ---------- */
+      .cards { display: grid; grid-template-columns: 1fr; gap: 16px; }
+      @media (min-width: 760px) { .cards { grid-template-columns: 1fr 1fr; } }
+      .card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+        box-shadow: var(--shadow); padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px;
+      }
+      .route-head { display: flex; align-items: flex-start; gap: 10px; }
+      .route-name { font-size: 1.28rem; font-weight: 900; line-height: 1.35; margin: 0; }
+      .route-name .arrow { color: var(--accent); padding: 0 2px; }
+      .sys-badge {
+        flex: none; margin-left: auto; background: var(--ink); color: var(--bg);
+        font-weight: 900; font-size: 1rem; border-radius: 10px; padding: 4px 12px; letter-spacing: .03em;
+      }
+      .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+      .meta li {
+        background: var(--surface-2); border-radius: 999px; padding: 3px 11px;
+        font-size: .88rem; font-weight: 500; color: var(--ink-2);
+      }
+      .next-box { border-top: 1px dashed var(--line); padding-top: 12px; }
+      .next-label { font-size: .9rem; font-weight: 700; color: var(--ink-3); margin: 0 0 2px; }
+      .countdown { font-size: 3rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 0; }
+      .countdown .unit { font-size: 1.5rem; font-weight: 900; }
+      .countdown.soon { color: var(--warn); }
+      .countdown.urgent { color: var(--urgent); }
+      .dep-line { font-size: 1.15rem; font-weight: 700; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+      .dep-line .arr { color: var(--ink-2); font-weight: 500; font-size: 1rem; }
+      .ended { font-size: 1.35rem; font-weight: 900; line-height: 1.4; margin: 0; }
+      .ended-sub { color: var(--ink-2); font-weight: 500; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+      .following { margin: 0; padding: 0; list-style: none; border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 6px; }
+      .following li { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+      .following .t { font-weight: 700; font-size: 1.05rem; }
+      .following .m { color: var(--ink-2); }
+      .official-btn {
+        margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 8px;
+        background: var(--accent); color: var(--accent-ink); text-decoration: none;
+        font-weight: 900; font-size: 1.02rem; border-radius: 12px; padding: 13px 14px; min-height: 52px;
+        text-align: center;
+      }
+      .official-btn svg { width: 19px; height: 19px; flex: none; }
+      .official-note { margin: -4px 0 0; font-size: .82rem; color: var(--ink-3); text-align: center; }
+      details.tt { border-top: 1px dashed var(--line); padding-top: 8px; }
+      details.tt summary { cursor: pointer; font-weight: 700; color: var(--ink-2); padding: 8px 0; min-height: 40px; }
+      .tt-grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 8px; }
+      .tt-grid span {
+        background: var(--surface-2); border-radius: 8px; padding: 4px 9px;
+        font-variant-numeric: tabular-nums; font-weight: 500; font-size: .95rem;
+      }
+      .tt-grid span.next { background: var(--accent); color: var(--accent-ink); font-weight: 900; }
+      .tt-grid span.past { opacity: .42; }
+
+      /* ---------- footer ---------- */
+      footer { margin-top: 26px; color: var(--ink-2); font-size: .92rem; display: grid; gap: 14px; }
+      footer .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+      footer h2 { font-size: 1rem; margin: 0 0 6px; color: var(--ink); }
+      footer p { margin: 0 0 6px; }
+      footer p:last-child { margin-bottom: 0; }
+      footer ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+
+      /* ---------- TV ---------- */
+      html[data-hatch-target="tv"] .app { max-width: 1500px; }
+      html[data-hatch-target="tv"] .countdown { font-size: 4.2rem; }
+      html[data-hatch-target="tv"] .route-name { font-size: 1.7rem; }
+
+      /* ---------- widget ---------- */
+      .widget { display: none; }
+      html[data-hatch-view="widget"] .app { display: none; }
+      html[data-hatch-view="widget"] body { margin: 0; }
+      html[data-hatch-view="widget"] .widget {
+        display: flex; flex-direction: column; justify-content: center; gap: 4px;
+        min-height: 100vh; padding: 12px 14px;
+        background: var(--surface); color: var(--ink);
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+      }
+      .w-label { font-size: .75rem; font-weight: 700; color: var(--ink-3); margin: 0; }
+      .w-route { font-size: .92rem; font-weight: 900; margin: 0; line-height: 1.3; }
+      .w-count { font-size: 2.1rem; font-weight: 900; line-height: 1.05; margin: 0; font-variant-numeric: tabular-nums; }
+      .w-count .unit { font-size: 1.05rem; }
+      .w-count.urgent { color: var(--urgent); }
+      .w-dep { font-size: .85rem; font-weight: 700; color: var(--ink-2); margin: 0; font-variant-numeric: tabular-nums; }
+      .w-list { display: none; margin: 2px 0 0; padding: 0; list-style: none; gap: 0; }
+      .w-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .88rem; line-height: 1.35; border-top: 1px solid var(--line); padding: 4px 0; white-space: nowrap; }
+      .w-list li:first-child { border-top: 0; padding-top: 2px; }
+      .w-list .r { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+      .w-list .c { font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .w-list-head { display: none; font-size: .78rem; font-weight: 700; color: var(--ink-3); margin: 0 0 2px; }
+      html[data-hatch-size="medium"] .w-list,
+      html[data-hatch-size="large"] .w-list { display: grid; }
+      html[data-hatch-size="medium"] .w-list-head,
+      html[data-hatch-size="large"] .w-list-head { display: block; }
+      html[data-hatch-size="medium"] .w-single,
+      html[data-hatch-size="large"] .w-single { display: none; }
+      html[data-hatch-size="large"] .w-list li { font-size: .95rem; padding: 8px 0; }
+      html[data-hatch-size="large"] .w-list-head { font-size: .9rem; }
+      html[data-hatch-size="watch"] .widget,
+      html[data-hatch-size="watch_round"] .widget { align-items: center; text-align: center; padding: 10px; }
+      html[data-hatch-size="watch_round"] .w-count { font-size: 2rem; }
+      html[data-hatch-size="watch_round"] .w-route { font-size: .88rem; }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <div class="topbar">
+        <div class="clock" id="clock" aria-label="現在時刻">--:--<span class="sec"></span></div>
+        <div class="dateline">
+          <span class="date" id="dateline">読み込み中…</span><span class="daytype" id="daytype-badge"></span>
+        </div>
+      </div>
+
+      <p class="lead">
+        森の里行きバスの<strong>次の発車まであと何分</strong>かを、神奈中バスの時刻表から計算して表示します。
+        遅れなどの<strong>いまの状況は、各バスの「公式の接近情報」ボタン</strong>から確認できます。
+      </p>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="ダイヤの切り替え">
+          <button type="button" data-mode="auto" aria-pressed="true">今日</button>
+          <button type="button" data-mode="weekday" aria-pressed="false">平日</button>
+          <button type="button" data-mode="saturday" aria-pressed="false">土曜</button>
+          <button type="button" data-mode="holiday" aria-pressed="false">休日</button>
+        </div>
+        <button type="button" class="refresh-btn" id="refresh-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          更新
+        </button>
+        <p class="updated" id="updated"></p>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <footer>
+        <div class="box">
+          <h2>このページについて</h2>
+          <p>表示している時刻は、神奈川中央交通の公式時刻表（2026年12月1日現在）をもとにした予定時刻です。道路状況などでバスが遅れることがあります。実際の接近情報は、各バスの「公式の接近情報」ボタンから神奈中バスロケでご確認ください。</p>
+          <p>祝日は休日ダイヤ、年末年始（12月30日〜1月3日）は休日ダイヤとして表示しています。ダイヤ改正や臨時ダイヤの日は、公式ページの時刻が優先です。</p>
+        </div>
+        <div class="box">
+          <h2>ホーム画面に追加すると便利です</h2>
+          <ol>
+            <li>iPhone（Safari）：下の共有ボタン →「ホーム画面に追加」</li>
+            <li>Android（Chrome）：右上のメニュー（︙）→「ホーム画面に追加」</li>
+          </ol>
+          <p>追加すると、アプリのように1タップでこのページが開けます。</p>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Widget view -->
+    <section class="widget" aria-label="次のバス">
+      <div class="w-single">
+        <p class="w-label">次のバスまで</p>
+        <p class="w-route" id="w-route">—</p>
+        <p class="w-count" id="w-count">—</p>
+        <p class="w-dep" id="w-dep">—</p>
+      </div>
+      <p class="w-list-head">次のバス（時刻表）</p>
+      <ul class="w-list" id="w-list"></ul>
+    </section>
+
+    <script>
+      "use strict";
+
+      /* ===== 時刻表データ（神奈川中央交通 公式時刻表 2026年12月1日現在） =====
+         厚43: 厚木バスセンター発・平日7:37と7:55は厚45（青山経由）で
+               森の里小学校前に停まらないため除いてある。 */
+      var ROUTES = [
+        {
+          id: "atsugi-sho",
+          from: "厚木バスセンター", to: "森の里小学校前",
+          system: "厚43", via: "船子・森の里中学校前経由", platform: "9番のりば",
+          fare: 450, duration: 23,
+          url: "https://real.kanachu.jp/sp/DisplayApproachInfo?fNO=19001&tNO=19469",
+          times: {
+            weekday:  ["07:02","08:45","09:45","10:45","11:45","12:45","13:45","14:45","15:45","16:25","17:05","17:45","18:25","19:25","20:25","21:26"],
+            saturday: ["07:42","08:42","09:42","10:42","11:42","12:42","13:42","14:42","15:42","16:42","17:42","18:42","19:42","20:42","21:24"],
+            holiday:  ["07:42","08:42","09:42","10:42","11:42","12:42","13:42","14:42","15:42","16:42","17:42","18:42","19:42","20:42","21:24"]
+          }
+        },
+        {
+          id: "atsugi-center",
+          from: "厚木バスセンター", to: "森の里センター",
+          system: "厚44", via: "赤羽根・高松山経由", platform: "9番のりば",
+          fare: 430, duration: 30,
+          url: "https://real.kanachu.jp/sp/DisplayApproachInfo?fNO=19001&tNO=19503",
+          times: {
+            weekday:  ["06:30","07:05","07:25","07:47","08:07","08:37","09:07","10:07","11:07","12:07","13:07","14:07","14:47","15:27","16:15","16:45","17:17","17:55","18:40","19:15","20:15"],
+            saturday: ["07:07","08:07","09:07","10:12","11:22","12:22","13:22","14:22","15:22","16:22","17:22","18:12","19:12","20:21"],
+            holiday:  ["07:07","08:07","09:07","10:12","11:22","12:22","13:22","14:22","15:22","16:22","17:22","18:12","19:12","20:21"]
+          }
+        },
+        {
+          id: "aiko-sho",
+          from: "愛甲石田駅", to: "森の里小学校前",
+          system: "愛15", via: "愛甲原住宅・愛名入口経由", platform: "3番のりば",
+          fare: 370, duration: 17,
+          url: "https://real.kanachu.jp/sp/DisplayApproachInfo?fNO=19258&tNO=19469",
+          times: {
+            weekday:  ["07:15","07:42","08:19","09:24","10:45","12:05","13:18","14:40","16:10","17:24","18:18","19:20","20:25","21:25"],
+            saturday: ["06:40","08:00","09:20","10:40","12:00","13:20","14:40","16:00","17:20","18:40","20:00","21:20"],
+            holiday:  ["06:40","08:00","09:20","10:40","12:00","13:20","14:40","16:00","17:20","18:40","20:00","21:20"]
+          }
+        },
+        {
+          id: "aiko-center",
+          from: "愛甲石田駅", to: "森の里センター",
+          system: "愛16", via: "上愛甲・広町橋経由", platform: "4番のりば",
+          fare: 340, duration: 13,
+          url: "https://real.kanachu.jp/sp/DisplayApproachInfo?fNO=19258&tNO=19503",
+          times: {
+            weekday:  ["12:28","13:28","14:28","14:58","15:28","15:58","16:28","16:48","17:08","17:38","18:08","18:38","19:08","19:38","20:08","20:38","21:08","22:08","23:06"],
+            saturday: ["07:15","07:50","08:15","08:53","09:25","09:53","10:55","11:55","12:55","13:55","14:55","15:55","16:55","17:25","18:25","19:25"],
+            holiday:  ["07:15","07:50","08:15","08:53","09:25","09:53","10:55","11:55","12:55","13:55","14:55","15:55","16:55","17:25","18:25","19:25"]
+          }
+        }
+      ];
+
+      /* ===== 日本の祝日（2026年・2027年） ===== */
+      var HOLIDAYS = {};
+      [
+        "2026-01-01","2026-01-12","2026-02-11","2026-02-23","2026-03-20","2026-04-29",
+        "2026-05-03","2026-05-04","2026-05-05","2026-05-06","2026-07-20","2026-08-11",
+        "2026-09-21","2026-09-22","2026-09-23","2026-10-12","2026-11-03","2026-11-23",
+        "2027-01-01","2027-01-11","2027-02-11","2027-02-23","2027-03-20","2027-04-29",
+        "2027-05-03","2027-05-04","2027-05-05","2027-07-19","2027-08-11",
+        "2027-09-20","2027-09-23","2027-10-11","2027-11-03","2027-11-23"
+      ].forEach(function (d) { HOLIDAYS[d] = true; });
+
+      var TYPE_LABEL = { weekday: "平日ダイヤ", saturday: "土曜ダイヤ", holiday: "休日ダイヤ" };
+      /* ウィジェット用の短い表示名 */
+      var SHORT = {
+        "atsugi-sho":    { from: "厚木BC",   to: "小学校前" },
+        "atsugi-center": { from: "厚木BC",   to: "センター" },
+        "aiko-sho":      { from: "愛甲石田", to: "小学校前" },
+        "aiko-center":   { from: "愛甲石田", to: "センター" }
+      };
+      var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+      var mode = "auto"; // auto | weekday | saturday | holiday
+
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+      function dateKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+
+      function dayTypeFor(d) {
+        var md = pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+        if (md === "12-30" || md === "12-31" || md === "01-02" || md === "01-03") return "holiday";
+        if (HOLIDAYS[dateKey(d)]) return "holiday";
+        var w = d.getDay();
+        if (w === 0) return "holiday";
+        if (w === 6) return "saturday";
+        return "weekday";
+      }
+      function activeType(now) {
+        return mode === "auto" ? dayTypeFor(now) : mode;
+      }
+      function toDate(base, hhmm) {
+        var p = hhmm.split(":");
+        var d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), Number(p[0]), Number(p[1]), 0, 0);
+        return d;
+      }
+      function fmtTime(d) { return d.getHours() + ":" + pad(d.getMinutes()); }
+      function minutesUntil(now, dep) { return Math.ceil((dep.getTime() - now.getTime()) / 60000); }
+      function countdownText(min) {
+        if (min < 1) return null; // まもなく
+        if (min < 60) return { main: String(min), unit: "分" };
+        var h = Math.floor(min / 60), m = min % 60;
+        return { main: String(h), unit: m > 0 ? "時間" + m + "分" : "時間" };
+      }
+      function countdownShort(min) {
+        if (min < 1) return "まもなく";
+        if (min < 60) return "あと" + min + "分";
+        var h = Math.floor(min / 60), m = min % 60;
+        return "あと" + h + "時間" + (m > 0 ? m + "分" : "");
+      }
+
+      /* 次のバス（今日の残り＋明日の最初）を返す */
+      function nextBuses(route, now) {
+        var type = activeType(now);
+        var list = route.times[type].map(function (t) { return toDate(now, t); });
+        var upcoming = list.filter(function (d) { return d.getTime() > now.getTime() - 30000; });
+        var tomorrowFirst = null;
+        if (upcoming.length === 0) {
+          var tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+          var tType = mode === "auto" ? dayTypeFor(tmr) : mode;
+          tomorrowFirst = toDate(tmr, route.times[tType][0]);
+        }
+        return { type: type, all: list, upcoming: upcoming, tomorrowFirst: tomorrowFirst };
+      }
+
+      /* ===== カード描画 ===== */
+      var cardsEl = document.getElementById("cards");
+      var cardRefs = ROUTES.map(function (route) {
+        var card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML =
+          '<div class="route-head">' +
+            '<h2 class="route-name">' + route.from + '<span class="arrow">→</span>' + route.to + '</h2>' +
+            '<span class="sys-badge">' + route.system + '</span>' +
+          '</div>' +
+          '<ul class="meta">' +
+            '<li>' + route.platform + '</li>' +
+            '<li>' + route.via + '</li>' +
+            '<li>運賃 ' + route.fare + '円</li>' +
+            '<li>所要 約' + route.duration + '分</li>' +
+          '</ul>' +
+          '<div class="next-box"></div>' +
+          '<ul class="following"></ul>' +
+          '<a class="official-btn" href="' + route.url + '" target="_blank" rel="noopener">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>' +
+            '公式の接近情報を見る' +
+          '</a>' +
+          '<p class="official-note">神奈中バスロケ（リアルタイム）が開きます</p>' +
+          '<details class="tt"><summary>今日の時刻表をすべて見る</summary><div class="tt-grid"></div></details>';
+        cardsEl.appendChild(card);
+        return {
+          route: route,
+          nextBox: card.querySelector(".next-box"),
+          following: card.querySelector(".following"),
+          ttGrid: card.querySelector(".tt-grid")
+        };
+      });
+
+      function renderCard(ref, now) {
+        var route = ref.route;
+        var res = nextBuses(route, now);
+        var html = "";
+        if (res.upcoming.length > 0) {
+          var dep = res.upcoming[0];
+          var min = minutesUntil(now, dep);
+          var arr = new Date(dep.getTime() + route.duration * 60000);
+          var cd = countdownText(min);
+          var cls = min < 1 || min <= 5 ? " urgent" : (min <= 15 ? " soon" : "");
+          html += '<p class="next-label">次のバスまで</p>';
+          if (cd === null) {
+            html += '<p class="countdown urgent">まもなく<span class="unit">発車</span></p>';
+          } else {
+            html += '<p class="countdown' + cls + '">あと ' + cd.main + '<span class="unit">' + cd.unit + '</span></p>';
+          }
+          html += '<p class="dep-line">' + fmtTime(dep) + ' 発 <span class="arr">→ ' + route.to + ' ' + fmtTime(arr) + ' ごろ着</span></p>';
+        } else {
+          html += '<p class="ended">本日の運行は<br />終了しました</p>';
+          if (res.tomorrowFirst) {
+            html += '<p class="ended-sub">明日 最初のバスは ' + fmtTime(res.tomorrowFirst) + ' 発です</p>';
+          }
+        }
+        ref.nextBox.innerHTML = html;
+
+        var fol = res.upcoming.slice(1, 4);
+        if (fol.length > 0) {
+          ref.following.innerHTML = fol.map(function (d) {
+            return '<li><span class="t">' + fmtTime(d) + ' 発</span><span class="m">' + countdownShort(minutesUntil(now, d)) + '</span></li>';
+          }).join("");
+          ref.following.style.display = "";
+        } else {
+          ref.following.innerHTML = "";
+          ref.following.style.display = "none";
+        }
+
+        var nextTime = res.upcoming.length > 0 ? res.upcoming[0].getTime() : null;
+        ref.ttGrid.innerHTML = res.all.map(function (d) {
+          var cls = "";
+          if (nextTime !== null && d.getTime() === nextTime) cls = ' class="next"';
+          else if (d.getTime() <= now.getTime()) cls = ' class="past"';
+          return "<span" + cls + ">" + fmtTime(d) + "</span>";
+        }).join("");
+      }
+
+      /* ===== ウィジェット描画 ===== */
+      var wRoute = document.getElementById("w-route");
+      var wCount = document.getElementById("w-count");
+      var wDep = document.getElementById("w-dep");
+      var wList = document.getElementById("w-list");
+      function renderWidget(now) {
+        var rows = ROUTES.map(function (route) {
+          var res = nextBuses(route, now);
+          var dep = res.upcoming.length > 0 ? res.upcoming[0] : res.tomorrowFirst;
+          return { route: route, dep: dep, min: dep ? minutesUntil(now, dep) : null };
+        }).filter(function (r) { return r.dep; });
+        rows.sort(function (a, b) { return a.dep - b.dep; });
+        if (rows.length === 0) return;
+        var first = rows[0];
+        var cd = countdownText(first.min);
+        var fs = SHORT[first.route.id];
+        wRoute.textContent = fs.from + " → " + fs.to + "（" + first.route.system + "）";
+        if (cd === null) { wCount.textContent = "まもなく発車"; wCount.className = "w-count urgent"; }
+        else {
+          wCount.innerHTML = "あと " + cd.main + '<span class="unit">' + cd.unit + "</span>";
+          wCount.className = "w-count" + (first.min <= 5 ? " urgent" : "");
+        }
+        wDep.textContent = fmtTime(first.dep) + " 発 ・ " + first.route.platform;
+        wList.innerHTML = rows.map(function (r) {
+          var s = SHORT[r.route.id];
+          var c = countdownShort(r.min).replace(/^あと/, "") + " " + fmtTime(r.dep) + "発";
+          return '<li><span class="r">' + s.from + " → " + s.to + '</span><span class="c">' + c + "</span></li>";
+        }).join("");
+      }
+
+      /* ===== 全体更新 ===== */
+      var clockEl = document.getElementById("clock");
+      var datelineEl = document.getElementById("dateline");
+      var badgeEl = document.getElementById("daytype-badge");
+      var updatedEl = document.getElementById("updated");
+      function render() {
+        var now = new Date();
+        clockEl.innerHTML = now.getHours() + ":" + pad(now.getMinutes()) + '<span class="sec">:' + pad(now.getSeconds()) + "</span>";
+        datelineEl.textContent = (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEKDAYS[now.getDay()] + "）";
+        var type = activeType(now);
+        badgeEl.textContent = TYPE_LABEL[type] + (mode === "auto" ? "" : "（手動選択中）");
+        cardRefs.forEach(function (ref) { renderCard(ref, now); });
+        renderWidget(now);
+        updatedEl.textContent = "最終更新 " + fmtTime(now) + ":" + pad(now.getSeconds()) + " ・ 20秒ごとに自動で更新します";
+      }
+
+      document.querySelectorAll(".seg button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          mode = btn.getAttribute("data-mode");
+          document.querySelectorAll(".seg button").forEach(function (b) {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          render();
+        });
+      });
+      var refreshBtn = document.getElementById("refresh-btn");
+      refreshBtn.addEventListener("click", function () {
+        render();
+        refreshBtn.classList.remove("spinning");
+        void refreshBtn.offsetWidth;
+        refreshBtn.classList.add("spinning");
+        setTimeout(function () { refreshBtn.classList.remove("spinning"); }, 750);
+      });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) render(); });
+
+      render();
+      setInterval(render, 20000);
+      setInterval(function () { // 時計だけ毎秒
+        var now = new Date();
+        clockEl.innerHTML = now.getHours() + ":" + pad(now.getMinutes()) + '<span class="sec">:' + pad(now.getSeconds()) + "</span>";
+      }, 1000);
+    </script>
+  </body>
+</html>
